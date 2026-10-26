@@ -11,13 +11,13 @@ explicitly labeled as such throughout; everywhere else in this repository, "LabO
 product this pipeline now powers. See [`docs/PHASE4_PITCH.md`](docs/PHASE4_PITCH.md) for why
 that distinction is deliberate, not incidental.
 
-[![Tests](https://img.shields.io/badge/tests-152%20passing-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/tests-205%20passing-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-CellCNN-ee4c2c)](src/model.py)
 [![Kaggle](https://img.shields.io/badge/Kaggle-Biohub%20Cell%20Tracking-20beff)](https://www.kaggle.com/competitions/biohub-cell-tracking-during-development)
 [![Status](https://img.shields.io/badge/status-active-success)](#roadmap--future-work)
-[![Version](https://img.shields.io/badge/version-v0.5.0-blue)](pyproject.toml)
+[![Git tag](https://img.shields.io/badge/Git%20tag-v0.7.0-blue)](https://github.com/drissou-milad/LabOS/tree/v0.7.0)
 
 **Built with:** PyTorch · NumPy · SciPy · Zarr · scikit-image · Hungarian Assignment
 
@@ -36,7 +36,7 @@ benchmark number from real ground truth.
 - Experiment tracking (per-run config, metrics, plots, checkpoints)
 - Configuration management (one `config.py`, no hardcoded paths)
 - Reproducibility (`seed_everything`, promoted checkpoint + matching normalization stats)
-- Test suite (59 tests, PyTorch/tracker/lineage/evaluation/visualization/benchmark/dataset/seeding coverage)
+- Automated test suite (205 passing tests; PyTorch/tracker/lineage/evaluation/visualization/benchmark/dataset/seeding coverage)
 
 <p align="center">
   <img src="docs/images/architecture.svg" alt="Pipeline architecture: Dataset to Volume Loader to Maximum Projection to Detector to CellCNN to Hungarian Tracker to submission.csv" width="440">
@@ -101,9 +101,7 @@ between timepoints, forks = divisions), matched against sparse ground truth by n
 score = adjusted_edge_jaccard + 0.1 · division_jaccard
 ```
 
-This repository currently implements detection, CNN-based candidate classification, and
-frame-to-frame tracking. Cell lineage reconstruction is planned as future work — see
-[Roadmap](#roadmap--future-work).
+This repository implements detection, CNN-based candidate classification, frame-to-frame tracking, and lineage construction in `src/lineage.py`. It also includes heuristic division-event inference. These outputs are algorithmic estimates and have not yet been scientifically validated; see [Roadmap](#roadmap--future-work).
 
 ## Why This Project?
 
@@ -226,7 +224,7 @@ src/
     train.py                               # training entry point: python -m src.train
     predict.py                               # inference entry point: python -m src.predict
 
-tests/                   # pytest suite — 79 tests across model, dataset, tracker, lineage, evaluation, visualization, report, benchmark, analytics, interactive_viewer, mvp pipeline, seeding
+tests/                   # pytest suite — automated tests covering model, dataset, tracker, lineage, evaluation, visualization, report, benchmark, analytics, interactive_viewer, mvp pipeline, seeding
 
 notebooks/               # interactive walkthroughs — see below
 
@@ -508,9 +506,7 @@ bug caught here: the first cut used a 30-day threshold before switching to "N we
 `reports` tables (including one that runs the same data through two different Configurations
 and checks the detected cell counts genuinely differ — the test that caught the SQLite
 `REAL`-returns-`float` bug — and one that re-runs an experiment and checks the first report
-version's files are untouched) and 3 more for `LineageResult`'s zero-detection CSV fix — 152
-total (140 of which — everything except `test_model`/`test_dataset`/`test_seed`, which need
-`torch`/`zarr` — have actually been run in this environment).
+version's files are untouched) and 3 more for `LineageResult`'s zero-detection CSV fix — 205 total tests; all 205 were run in this environment and passed.
 
 ## Roadmap / Future Work
 

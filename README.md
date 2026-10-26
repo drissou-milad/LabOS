@@ -124,15 +124,15 @@ looks like in practice.
 
 - 7 notebooks (exploration → detection → tracking → training → inference → full pipeline → tracker deep-dive)
 - 20 Python modules in `src/` (config, seeding, logging, augmentations, losses, dataset, detector, tracker, lineage, evaluate, visualize, report, benchmark, analytics, interactive_viewer, metrics, experiment tracking, model, training, inference)
-- 152 unit tests (`pytest`)
+- 205 automated tests passed in the latest local test run (`pytest`; 2 non-failing warnings).
 - PyTorch, scikit-image, scikit-learn
 - Kaggle competition: BioHub - Cell Tracking During Development
 
 ## Problem
 
 Track cells across time in 3D microscopy of developing zebrafish embryos: detect every cell in
-every frame, link detections into consistent trajectories across time, and (eventually) recover
-cell-division events into full lineage trees.
+every frame, link detections into consistent trajectories across time, and infer potential
+cell-division events into lineage trees. The lineage logic is implemented, but division assignments remain heuristic and require scientific validation; lineage outputs are not yet wired into the main prediction/Kaggle submission pipeline.
 
 ## Architecture
 
@@ -414,7 +414,7 @@ Before building more of Phase 2, talk to people who actually track cells for a l
 [`docs/PHASE3_VALIDATION.md`](docs/PHASE3_VALIDATION.md) has the interview approach: who to
 talk to, a recruiting message, a structured interview guide anchored on specific past behavior
 rather than hypothetical opinions, a signal scorecard (weak vs. strong), and a synthesis table.
-**Status: not yet conducted** — this is the guide, not results.
+**Status: preliminary feedback received** — initial researcher discussions have covered tracking/division workflows and the representativeness of validation images. The structured Phase 3 interview study and lab-based validation remain incomplete; this guide describes the planned protocol, not a completed validation study.
 
 ## Phase 4 Positioning
 
@@ -427,8 +427,8 @@ in it claims validation that Phase 3 hasn't actually produced yet.
 ## Installation
 
 ```bash
-git clone https://github.com/drissou-milad/biohub-cell-tracking.git
-cd biohub-cell-tracking
+git clone https://github.com/drissou-milad/LabOS.git
+cd LabOS
 pip install -r requirements.txt
 pip install -e .          # makes `src` importable everywhere, no sys.path hacks needed
 ```

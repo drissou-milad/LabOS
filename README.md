@@ -368,10 +368,10 @@ saved Configuration or use defaults) → **Experiment Detail** (Overview / Datas
 persistent sidebar. See [`LabOS_Product_Spec_v1.md`](LabOS_Product_Spec_v1.md) for the full
 blueprint this was built against, including an honest current-state-vs-spec comparison.
 
-Backed by [`mvp/experiments.py`](mvp/experiments.py), a real six-table SQLite database
+Backed by [`mvp/experiments.py`](mvp/experiments.py), a real seven-table SQLite database
 (`labos.db`: `experiments`, `datasets`, `configurations`, `reports`, `events`,
-`analysis_runs`) — not a hand-rolled JSON index, and not a single flat table either. A
-Configuration isn't just recorded metadata: it **actually changes the analysis** —
+`analysis_runs`, `benchmark_runs`) — not a hand-rolled JSON index, and not a single flat
+table either. A Configuration isn't just recorded metadata: it **actually changes the analysis** —
 `mvp/pipeline.py` passes its parameters into `CellDetector`/`HungarianTracker`/`LineageBuilder`,
 proven by a test that runs the same data through two different Configurations and checks the
 detected cell counts genuinely differ. Reports are versioned — each analysis run creates a new
@@ -433,7 +433,21 @@ pip install -r requirements.txt
 pip install -e .          # makes `src` importable everywhere, no sys.path hacks needed
 ```
 
-Set your dataset path in `src/config.py` (`DATASET_PATH`).
+Set the `BIOHUB_DATASET_PATH` environment variable to your BioHub dataset directory before running LabOS.
+
+On Windows PowerShell:
+
+```powershell
+$env:BIOHUB_DATASET_PATH = "D:\path\to\biohub-cell-tracking-during-development"
+```
+
+On Linux or macOS:
+
+```bash
+export BIOHUB_DATASET_PATH=/path/to/biohub-cell-tracking-during-development
+```
+
+The dataset directory should contain the `train/` and `test/` folders. If the environment variable is not set, LabOS falls back to the original Windows dataset path configured in `src/config.py`.
 
 ## Usage
 
@@ -569,8 +583,9 @@ Not yet implemented:
   gallery) and a real Fiji/TrackMate export to run through `load_trackmate_xml()`. See
   `RUNBOOK.md` steps 9–10 for the exact commands — the plumbing is built and tested; the real
   run and the real number are still outstanding.
-- ⬜ Five real researcher interviews — `docs/RESEARCHER_INTERVIEW_GUIDE.md` and
-  `docs/RESEARCHER_FEEDBACK.md` are ready; none have been conducted yet.
+- ⬜ Five structured researcher interviews — `docs/RESEARCHER_INTERVIEW_GUIDE.md` and
+  `docs/RESEARCHER_FEEDBACK.md` are ready. Preliminary informal feedback has been received,
+  but the structured five-interview study remains incomplete.
 - ⬜ A rehearsed incubator demo — `docs/DEMO_SCRIPT.md` is written; it hasn't been practiced
   against a timer yet.
 - ⬜ Wire `LineageBuilder` into `src/predict.py` / `06_pipeline.ipynb` /

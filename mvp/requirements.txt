@@ -1,0 +1,9 @@
+streamlit
+numpy
+scipy
+scikit-image
+matplotlib
+pandas
+plotly
+tifffile
+zarr>=2.16,<3

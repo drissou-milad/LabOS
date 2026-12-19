@@ -316,13 +316,24 @@ def _render_new_step2_dataset():
 
         with st.spinner("Reading data..."):
             if chosen_example is not None:
-                volume = load_volume_from_bytes(chosen_example.name, chosen_example.read_bytes(), temp_dataset_dir)
+                volume = load_volume_from_bytes(
+                    chosen_example.name,
+                    chosen_example.read_bytes(),
+                    temp_dataset_dir,
+                )
             else:
-                volume = load_volume_from_bytes(uploaded_file.name, uploaded_file.getvalue(), temp_dataset_dir)
+                volume = load_volume_from_bytes(
+                    uploaded_file.name,
+                    uploaded_file.getvalue(),
+                    temp_dataset_dir,
+                )
 
-        dataset_id = experiments.create_dataset(
-            filename, shape=list(volume.shape), storage_path=str(temp_dataset_dir / filename)
-        )
+            dataset_id = experiments.create_dataset(
+                filename,
+                shape=list(volume.shape),
+                storage_path=str(temp_dataset_dir / filename),
+                is_example=(chosen_example is not None),
+            )
 
         st.session_state.pending_dataset = {
             "dataset_id": dataset_id,
@@ -388,14 +399,16 @@ def _render_new_step3_configuration():
         (STORAGE_DIR / experiment_id / "status.json").write_text(
             json.dumps({"state": "queued", "message": ""})
         )
-        is_example = st.session_state.get("pending_dataset", {}).get("is_example", False)
+
+        dataset = experiments.get_dataset(pending["dataset_id"])
+        is_example = bool(dataset and dataset.get("is_example", False))
 
 
         thread = threading.Thread(
            target=process_job,
            args=(experiment_id, volume),
            kwargs={
-               "use_cnn_filter": True,
+               "use_cnn_filter": not is_example,
                "config_id": config_id,
           },
           daemon=True,
@@ -650,12 +663,16 @@ def render_detail():
                 experiments.update_experiment(experiment_id, status="queued")
                 (STORAGE_DIR / experiment_id / "status.json").write_text(json.dumps({"state": "queued", "message": ""}))
                 
-                is_example = st.session_state.get("pending_dataset", {}).get("is_example", False)
+                is_example = bool(dataset and dataset.get("is_example", False))
+                volume = cached["volume"]
 
                 thread = threading.Thread(
                     target=process_job,
                     args=(experiment_id, volume),
-                    kwargs={"use_cnn_filter": not is_example},
+                    kwargs={
+                        "use_cnn_filter": not is_example,
+                        "config_id": new_config_id,
+                    },
                     daemon=True,
                 )
                 thread.start()
@@ -691,6 +708,7 @@ def render_detail():
                     from src.analytics import compute_node_speeds
 
                     result = cached["result"]
+                    volume = cached["volume"]
                     pixel_size_um = config_row.get("pixel_size_um") if config_row else None
                     frame_interval_min = config_row.get("frame_interval_min") if config_row else None
                     speeds, units = compute_node_speeds(result, pixel_size_um, frame_interval_min)

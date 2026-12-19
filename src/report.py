@@ -16,7 +16,7 @@ from src.visualize import render_tracked_frames, plot_lineage_tree, plot_summary
 from src.analytics import compute_node_speeds, compute_dataset_stats, compute_track_summary, plot_dashboard
 
 
-def _limitations_text(pixel_size_um=None, frame_interval_min=None):
+def _limitations_text(pixel_size_um=None, frame_interval_min=None, use_cnn_filter=True):
     """Grounded in the actual current implementation — every line here traces to a real,
     checkable fact about this pipeline, not a generic disclaimer paragraph."""
     lines = [
@@ -44,18 +44,32 @@ def _limitations_text(pixel_size_um=None, frame_interval_min=None):
             "- THIS RUN: physical calibration was NOT set — all speed/lifetime numbers in this "
             "report are in pixels/frame, not real-world units."
         )
+    if not use_cnn_filter:
+        lines.append(
+            "- THIS RUN: CNN classification was disabled; candidate detections were passed "
+            "directly to tracking and were not CNN-filtered."
+        )
     return "Limitations\n\n" + "\n".join(lines)
 
 
-def _method_text():
-    """A grounded methods paragraph, built from the actual config values this run used —
-    not templated marketing prose. Keeps the report honest about exactly what ran."""
+
+def _method_text(use_cnn_filter=True):
+    """Describe the methods actually used in this analysis run."""
+
+    classification_text = (
+        "Candidate detections were classified by a trained CNN (CellCNN). "
+        if use_cnn_filter
+        else "CNN classification was disabled for this run; detected candidates "
+             "were passed directly to tracking. "
+    )
+
     return (
         "Cells were detected per frame via Gaussian smoothing (sigma="
         f"{config.GAUSSIAN_SIGMA}) followed by local maximum detection (threshold="
         f"{config.DETECTION_THRESHOLD}, min. distance={config.CELL_RADIUS}px) on each frame's "
-        "maximum-intensity projection. Candidate detections were classified by a trained CNN "
-        "(CellCNN). Frame-to-frame linking used optimal (Hungarian) bipartite assignment "
+        "maximum-intensity projection. "
+        + classification_text
+        + "Frame-to-frame linking used optimal (Hungarian) bipartite assignment "
         f"(max. distance={config.TRACKING_MAX_DISTANCE}px); cell divisions were detected via a "
         "second assignment pass on unmatched detections "
         f"(max. distance={config.DIVISION_MAX_DISTANCE:.1f}px), each daughter assigned a new "
@@ -105,7 +119,7 @@ def _appendix_text(result, max_rows=25):
 
 def generate_report(result, out_dir, volume=None, scores=None, sample_name=None,
                      benchmark_rows=None, max_preview_frames=6,
-                     pixel_size_um=None, frame_interval_min=None):
+                     pixel_size_um=None, frame_interval_min=None, use_cnn_filter=True):
     """
     result: a LineageResult (src/lineage.py).
     out_dir: Path, created if it doesn't exist.
@@ -187,11 +201,71 @@ def generate_report(result, out_dir, volume=None, scores=None, sample_name=None,
     # Experiment -> Methods -> Tracking Metrics -> Division Analysis -> Figures ->
     # Limitations -> Appendix ---
     def _text_page(pdf_obj, text, fontsize=11, wrap=True):
-        fig, ax = plt.subplots(figsize=(8.5, 11))
-        ax.axis("off")
-        ax.text(0.05, 0.95, text, va="top", fontsize=fontsize, wrap=wrap, family="monospace")
-        pdf_obj.savefig(fig)
-        plt.close(fig)
+        """Render text across as many readable PDF pages as required.
+
+        Lines are wrapped before layout so long paragraphs and fixed-width tables
+        stay inside the printable page area. Empty pages are never emitted.
+        """
+        import textwrap
+
+        page_width_chars = max(48, int(104 * (10 / fontsize))) if wrap else 120
+        wrapped_lines = []
+        for source_line in str(text).splitlines():
+            if not source_line:
+                wrapped_lines.append("")
+                continue
+            indent = len(source_line) - len(source_line.lstrip())
+            subsequent = " " * indent
+            chunks = textwrap.wrap(
+                source_line,
+                width=page_width_chars,
+                initial_indent="",
+                subsequent_indent=subsequent,
+                break_long_words=True,
+                break_on_hyphens=False,
+                replace_whitespace=False,
+                drop_whitespace=True,
+            )
+            wrapped_lines.extend(chunks or [""])
+
+        # Font size determines the safe number of body lines per US-letter page.
+        max_lines = max(28, int(57 * (10 / fontsize)))
+        # Keep blank lines with nearby content, but avoid pages containing only blanks.
+        pages = []
+        remaining = wrapped_lines[:]
+        while remaining:
+            chunk = remaining[:max_lines]
+            remaining = remaining[max_lines:]
+            while chunk and not any(line.strip() for line in chunk):
+                chunk.pop()
+            if chunk:
+                pages.append(chunk)
+        if not pages:
+            pages = [[""]]
+
+        for chunk in pages:
+            fig, ax = plt.subplots(figsize=(8.5, 11))
+            ax.axis("off")
+            body = "\n".join(chunk)
+            ax.text(
+                0.055, 0.955, body,
+                transform=ax.transAxes,
+                va="top", ha="left",
+                fontsize=fontsize,
+                family="monospace",
+                linespacing=1.25,
+                wrap=False,
+            )
+            # Footer uses PdfPages page count, so numbering follows figures too.
+            page_number = pdf_obj.get_pagecount() + 1
+            ax.text(
+                0.95, 0.025, f"Page {page_number}",
+                transform=ax.transAxes,
+                ha="right", va="bottom",
+                fontsize=8, color="gray",
+            )
+            pdf_obj.savefig(fig)
+            plt.close(fig)
 
     pdf_path = out_dir / "report.pdf"
     with PdfPages(pdf_path) as pdf:
@@ -217,7 +291,7 @@ def generate_report(result, out_dir, volume=None, scores=None, sample_name=None,
         _text_page(pdf, "\n".join(lines), fontsize=13)
 
         # --- Methods ---
-        _text_page(pdf, "Method\n\n" + _method_text())
+        _text_page(pdf, "Method\n\n" + _method_text(use_cnn_filter))
 
         # --- Tracking Metrics ---
         if benchmark_rows:
@@ -257,7 +331,7 @@ def generate_report(result, out_dir, volume=None, scores=None, sample_name=None,
             plt.close(fig)
 
         # --- Limitations ---
-        _text_page(pdf, _limitations_text(pixel_size_um, frame_interval_min))
+        _text_page(pdf, _limitations_text(pixel_size_um, frame_interval_min, use_cnn_filter))
 
         # --- Appendix ---
         _text_page(pdf, _appendix_text(result), fontsize=8)

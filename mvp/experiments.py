@@ -68,7 +68,8 @@ def _connect():
             filename TEXT NOT NULL,
             shape TEXT,
             uploaded_at TEXT NOT NULL,
-            storage_path TEXT NOT NULL
+            storage_path TEXT NOT NULL,
+            is_example INTEGER NOT NULL DEFAULT 0
         )
     """)
     conn.execute("""
@@ -147,14 +148,26 @@ def _connect():
             created_at TEXT NOT NULL
         )
     """)
-    # Migration: is_default was added after the initial schema above, so an existing
-    # labos.db from before this change won't have the column yet. ALTER TABLE ... ADD COLUMN
-    # is safe to attempt every connection; only skip it if the column is already there.
-    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(configurations)")}
-    if "is_default" not in existing_cols:
-        conn.execute("ALTER TABLE configurations ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0")
-    return conn
 
+    # Migration: add is_default to existing configurations databases.
+    existing_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(configurations)")
+    }
+    if "is_default" not in existing_cols:
+        conn.execute(
+            "ALTER TABLE configurations ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0"
+        )
+
+    # Migration: identify synthetic example datasets.
+    existing_dataset_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(datasets)")
+    }
+    if "is_example" not in existing_dataset_cols:
+        conn.execute(
+            "ALTER TABLE datasets ADD COLUMN is_example INTEGER NOT NULL DEFAULT 0"
+        )
+
+    return conn
 
 # --------------------------------------------------------------------------
 # Events — the shared log behind both per-experiment Timeline and the
@@ -224,17 +237,22 @@ def list_recent_events(limit=10):
 # Datasets
 # --------------------------------------------------------------------------
 
-def create_dataset(filename, shape=None, storage_path=None):
-    """Registers an uploaded file as a first-class Dataset, decoupled from any one experiment
-    (LabOS_Product_Spec_v1.md's reasoning: re-analyzing the same data with different
-    parameters shouldn't require re-uploading it)."""
+def create_dataset(filename, shape=None, storage_path=None, is_example=False):
+    """Registers a dataset independently of any one experiment."""
     dataset_id = str(uuid.uuid4())
     with _connect() as conn:
         conn.execute(
-            "INSERT INTO datasets (id, filename, shape, uploaded_at, storage_path) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (dataset_id, filename, json.dumps(shape) if shape else None, _now(),
-             str(storage_path) if storage_path else None),
+            "INSERT INTO datasets "
+            "(id, filename, shape, uploaded_at, storage_path, is_example) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                dataset_id,
+                filename,
+                json.dumps(shape) if shape else None,
+                _now(),
+                str(storage_path) if storage_path else "",
+                int(bool(is_example)),
+            ),
         )
     return dataset_id
 
@@ -244,15 +262,19 @@ def get_dataset(dataset_id):
         return None
     with _connect() as conn:
         row = conn.execute(
-            "SELECT id, filename, shape, uploaded_at, storage_path FROM datasets WHERE id = ?",
+            "SELECT id, filename, shape, uploaded_at, storage_path, is_example "
+            "FROM datasets WHERE id = ?",
             (dataset_id,),
         ).fetchone()
     if row is None:
         return None
     return {
-        "id": row[0], "filename": row[1],
+        "id": row[0],
+        "filename": row[1],
         "shape": json.loads(row[2]) if row[2] else None,
-        "uploaded_at": row[3], "storage_path": row[4],
+        "uploaded_at": row[3],
+        "storage_path": row[4],
+        "is_example": bool(row[5]),
     }
 
 

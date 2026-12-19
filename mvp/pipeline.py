@@ -217,8 +217,7 @@ def process_job(job_id: str, volume: np.ndarray, use_cnn_filter=True, config_id=
         )
 
         set_status("processing", "Rendering tracked overlays, lineage tree, and report...")
-        generate_report(result, results_dir, volume=volume, scores=None, sample_name=job_id,
-                         pixel_size_um=pixel_size_um, frame_interval_min=frame_interval_min)
+        generate_report ( result, results_dir, volume=volume, scores=None, sample_name=job_id, pixel_size_um=pixel_size_um, frame_interval_min=frame_interval_min, use_cnn_filter=use_cnn_filter)
         _RESULT_CACHE[job_id] = {"result": result, "volume": volume}
 
         # Register this run's report as its own version (LabOS_Product_Spec_v1.md: reports

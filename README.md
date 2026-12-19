@@ -57,7 +57,7 @@ LabOS is under active development. Future work includes improving the analysis m
 
 ## Demo
 
-The public demonstration link will be added here after deployment.
+The public demonstration is available at: https://labos-demo.streamlit.app/
 
 The current demonstration uses synthetic examples and is intended to showcase the prototype's workflow and interface.
 
